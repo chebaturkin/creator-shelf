@@ -6,6 +6,7 @@
   --muted: #685764;
   --line: #dfd3cb;
   --accent: #602f53;
+  --focus: #884d78;
   --peach: #f1d3c3;
   --blue: #dddbe9;
   --radius: 25px;
@@ -18,8 +19,8 @@ body.has-tray { padding-bottom: 95px; }
 button, input, textarea, select { font: inherit; }
 button { cursor: pointer; color: inherit; }
 button:disabled { cursor: default; opacity: .48; }
-button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 2px solid #884d78;
+button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 img { display: block; max-width: 100%; }
@@ -130,9 +131,7 @@ details p { margin-top: 4px; color: var(--muted); }
 .tray-items { display: flex; flex: none; padding-left: 4px; max-width: 125px; overflow: hidden; }
 .tray-items img { width: 39px; height: 39px; border: 1px solid #e4d3dd; background: #f2e3e3; border-radius: 50%; margin-left: -5px; object-fit: cover; }
 .tray-items img.arrived { animation: arrive 230ms cubic-bezier(.15,.83,.4,1.3); }
-.item-card.just-selected { animation: settle 240ms ease-out; }
 @keyframes arrive { from { transform: translateY(11px) scale(.63); opacity: .2; } to { transform: translateY(0) scale(1); opacity: 1; } }
-@keyframes settle { from { box-shadow: 0 0 0 3px #d6bed2; } to { box-shadow: 0 0 0 0 #d6bed200; } }
 .tray-label { min-width: 0; flex: 1; font-size: 13px; }
 .tray-label small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
 .tray .primary { min-height: 44px; padding: 9px 13px; }
@@ -211,6 +210,6 @@ dialog::backdrop { background: #2e213b75; }
   .editor-controls { align-items: flex-end; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tray-items img.arrived, .item-card.just-selected { animation: none; }
+  .tray-items img.arrived { animation: none; }
   .toast { transition: none; }
 }

@@ -4,6 +4,8 @@
 
 [Открыть демо в браузере или Telegram WebView](https://chebaturkin.github.io/creator-shelf/?demo=1) · [Исследование аналогов и сценарии](docs/superpowers/specs/2026-12-04-creator-shelf.md)
 
+[Позиционирование и цель релиза](docs/positioning.md) · [Дизайн-система](docs/design-system.md) · [Материалы Telegram](docs/telegram/README.md)
+
 <img src="docs/preview.png" width="360" alt="Мобильная Полка со сборкой для съёмки на телефон, двумя выбранными предметами и кнопкой сохранения.">
 
 ## Запуск

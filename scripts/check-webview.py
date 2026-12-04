@@ -147,8 +147,17 @@ def check_mobile(browser, site):
     animation = page.locator('.tray-items .arrived')
     expect(animation).to_have_attribute('src', './assets/stand.webp')
     assert animation.evaluate('element => getComputedStyle(element).animationName') == 'none'
+    expect(page.locator('.tray-label')).to_contain_text('2 из 4 отмечено')
+    expect(page.locator('.tray-label')).to_contain_text('1 уже есть · 1 добавить')
+    for item in ('light', 'earbuds'):
+        page.locator(f'[data-card={item}] [data-status=add]').click()
+    expect(page.locator('.tray-label')).to_contain_text('4 из 4 отмечено')
+    expect(page.locator('.tray-label')).to_contain_text('1 уже есть · 3 добавить')
+    for item in ('light', 'earbuds'):
+        page.locator(f'[data-card={item}] [data-status=add]').click()
     link = share_link(page)
     assert parse_qs(urlsplit(link).query) == {'demo': ['1']}
+    expect(page.get_by_text('Ссылка откроет эту сборку из выпуска.')).to_be_visible()
     page.get_by_role('button', name='Закрыть').click()
     expect(lav).to_have_attribute('aria-pressed', 'true')
     expect(stand).to_have_attribute('aria-pressed', 'true')

@@ -176,8 +176,10 @@ function renderTray() {
   document.body.classList.toggle('has-tray', !tray.hidden);
   if (tray.hidden) return;
   const countOwn = picked.filter(item => selection[item.id] === 'own').length;
+  const countAdd = picked.length - countOwn;
   tray.innerHTML = '<div class="tray-items" aria-hidden="true">' + picked.map(item => image(item.art, 'tray-' + item.id)).join('') +
-    '</div><div class="tray-label"><strong>' + count(picked.length) + '</strong><small>' + countOwn + ' уже есть</small></div>' +
+    '</div><div class="tray-label"><strong>' + picked.length + ' из ' + current.items.length + ' отмечено</strong>' +
+    '<small>' + countOwn + ' уже есть · ' + countAdd + ' добавить</small></div>' +
     '<button class="primary" data-action="save" ' + (busy ? 'disabled' : '') + '>' + (busy ? 'Сохраняем…' : 'Сохранить набор') + '</button>';
 }
 
@@ -241,9 +243,11 @@ async function showShare(snapshot) {
   if (!snapshot) return;
   const title = document.querySelector('#share-title');
   title.textContent = snapshot.kind === 'kit' ? 'Поделиться набором' : 'Поделиться сборкой';
+  const description = snapshot.kind === 'kit'
+    ? 'Ссылка откроет выбранные предметы с твоими отметками.'
+    : 'Ссылка откроет эту сборку из выпуска.';
   document.querySelector('#share-description').textContent = native
-    ? 'Друг откроет тот же список и сможет собрать свой.'
-    : 'Ссылка откроет тот же список в открытом демо.';
+    ? description : description + ' Получатель увидит открытое демо.';
   let url;
   if (native) {
     const result = await native.call('invite', { snapshot, openedShare: snapshot === receivedCollection });
@@ -315,7 +319,6 @@ async function click(event) {
         render();
         if (next[item] && !alreadyPicked) {
           tray.querySelector('.tray-' + item)?.classList.add('arrived');
-          app.querySelector('[data-card="' + item + '"]')?.classList.add('just-selected');
         }
         break;
       }
