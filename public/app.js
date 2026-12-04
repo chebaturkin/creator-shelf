@@ -1,4 +1,4 @@
-import { artNames, catalog, stageInfo } from './catalog.js';
+import { artNames, catalog, refreshStarter, stageInfo } from './catalog.js';
 import { createSavedKit, decodeShare, encodeShare, moveItem, normalizeCollection, stageFor, stages } from './domain.js';
 import { homeView, html, planView, savedView, setupView, statusOf } from './planner.js';
 import { hasTelegramBackend } from './runtime.js';
@@ -25,7 +25,7 @@ function readStorage() {
 }
 
 const stored = telegramSession ? {} : readStorage();
-let collections = stored.collections ?? catalog;
+let collections = stored.collections?.map(refreshStarter) ?? catalog;
 let saved = stored.saved ?? {};
 let native = null;
 let connection = telegramSession ? 'connecting' : '';

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { openStore } from '../lib/store.js';
+import { legacyCatalog } from '../public/legacy-catalog.js';
 import { createShelfServer } from '../server.js';
 
 const fakeToken = 'test-secret';
@@ -50,4 +55,32 @@ test('Telegram route opens the exact snapshot and credits the first signed save 
   assert.equal((await send(signed(5), 'revoke', { token: start })).status, 200);
   assert.equal((await send(signed(10, start), 'load')).brokenShare, true);
   assert.equal((await send(signed(10), 'load')).saved.podcast.items.length, 1);
+});
+
+test('a persistent store refreshes the old starter tasks without touching author edits or a shared plan', t => {
+  const folder = mkdtempSync(join(process.cwd(), '.db-test-'));
+  const path = join(folder, 'shelf.sqlite');
+  let returned;
+  t.after(() => {
+    returned?.close();
+    rmSync(folder, { recursive: true, force: true });
+  });
+  const initial = openStore(path);
+  const [phone, podcast] = structuredClone(legacyCatalog);
+  const edited = { ...phone, title: 'Телефон в моей студии' };
+  initial.edit(edited);
+  initial.edit(podcast);
+  const saved = { ...podcast, kind: 'kit', items: [{ ...podcast.items[0], status: 'own' }] };
+  const token = initial.invite('5', saved);
+  initial.close();
+  const db = new DatabaseSync(path);
+  db.prepare('INSERT INTO saved VALUES (?, ?, ?)').run('5', 'podcast', JSON.stringify(saved));
+  db.close();
+
+  returned = openStore(path);
+  assert.equal(returned.resolve('c_podcast').task, 'Подкаст за столом');
+  assert.deepEqual(returned.collection('podcast').items.filter(item => item.stage !== 'sound').map(item => item.stage), ['frame', 'light']);
+  assert.deepEqual(returned.resolve('c_phone'), edited);
+  assert.deepEqual(returned.resolve(token), saved);
+  assert.deepEqual(returned.saved('5').podcast, saved);
 });

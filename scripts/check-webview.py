@@ -140,6 +140,35 @@ def legacy_url(site):
     return site + '?demo=1#s=' + token
 
 
+def check_returning_viewer(browser, site):
+    old_catalog = json.loads(subprocess.check_output(
+        ['node', '--input-type=module', '-e',
+         "import { legacyCatalog } from './public/legacy-catalog.js'; console.log(JSON.stringify(legacyCatalog));"],
+        cwd=ROOT, text=True,
+    ))
+    phone, podcast = old_catalog
+    phone['title'] = 'Телефон в моей студии'
+    saved = {**podcast, 'kind': 'kit', 'items': [{**podcast['items'][0], 'status': 'own'}]}
+    storage = json.dumps({'collections': old_catalog, 'saved': {'podcast': saved}})
+    page = browser.new_page(viewport={'width': 320, 'height': 640})
+    page.add_init_script(
+        "if (!localStorage.getItem('creator-shelf-v1')) localStorage.setItem('creator-shelf-v1', "
+        + json.dumps(storage) + ')'
+    )
+    page.goto(site + '?c=podcast')
+    expect(page.get_by_role('heading', name='Подкаст за столом')).to_be_visible()
+    expect(page.get_by_text('Телефон на стойке', exact=True)).to_be_visible()
+    to_stage(page, 'light')
+    expect(page.get_by_text('Лампа сбоку от стола', exact=True)).to_be_visible()
+    page.get_by_role('button', name='Мои планы').click()
+    page.get_by_role('button', name='Открыть план').click()
+    expect(page.locator('[data-entry]')).to_have_count(1)
+    expect(page.locator('[data-entry=mic]')).to_have_text(saved['items'][0]['name'])
+    page.goto(site + '?c=phone')
+    expect(page.get_by_role('heading', name='Телефон в моей студии')).to_be_visible()
+    print('Возврат с прежней локальной версией: новые подсказки, сохранённый план и правка автора')
+
+
 def check_mobile(browser, site):
     page = browser.new_page(viewport={'width': 320, 'height': 640}, reduced_motion='reduce')
     page.goto(site)
@@ -304,6 +333,7 @@ def main():
                 with playwright.webkit.launch() as webkit:
                     check_mobile(webkit, site)
                     check_demo(webkit, site)
+                    check_returning_viewer(webkit, site)
             with playwright.webkit.launch() as webkit:
                 check_native(webkit, Path(folder) / 'shelf.sqlite')
 

@@ -1,4 +1,5 @@
 import { normalizeCollection } from './domain.js';
+import { legacyCatalog } from './legacy-catalog.js';
 
 export const catalog = [
   {
@@ -28,6 +29,16 @@ export const catalog = [
     ],
   },
 ].map(collection => normalizeCollection(collection));
+
+export const starterUpdates = legacyCatalog.map(previous => ({
+  before: JSON.stringify(previous),
+  after: catalog.find(collection => collection.id === previous.id),
+}));
+
+export function refreshStarter(collection) {
+  const stored = JSON.stringify(collection);
+  return starterUpdates.find(update => update.before === stored)?.after ?? collection;
+}
 
 export const artNames = {
   stand: 'Стойка', lav: 'Петличка', light: 'Лампа', earbuds: 'Вкладыши',
