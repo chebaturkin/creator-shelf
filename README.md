@@ -43,3 +43,19 @@ node --env-file=.env server.js
 Когда хостинг передаёт переменные сам, команда запуска — `npm start`. После регистрации открой `https://t.me/<bot>/<short_name>` с аккаунта автора и создай приглашение на конкретную сборку. Открой его с другого аккаунта, сохрани непустой набор и повтори сохранение. У зрителя нет редактора. После перезапуска процесса набор доступен, а повтор учитывается без новой активации.
 
 Тесты репозитория моделируют отдельные Telegram-сессии с локальной тестовой подписью. Они проверяют доступ, конкретный состав по приглашению, его отзыв и запись активации при конкурентных сохранениях.
+
+### Запуск в Docker
+
+Заполни параметры бота и автора в локальном `.env`. Порт в примере доступен HTTPS-прокси на том же сервере. Данные хранятся в именованном томе.
+
+```sh
+docker build --tag creator-shelf .
+docker volume create creator-shelf-data
+docker run --detach --name creator-shelf --restart unless-stopped \
+  --env-file .env --env HOST=0.0.0.0 --env PORT=4182 \
+  --env SHELF_DATABASE_PATH=/data/shelf.sqlite \
+  --mount type=volume,source=creator-shelf-data,target=/data \
+  --publish 127.0.0.1:4182:4182 creator-shelf
+```
+
+Для управляемого хостинга настрой порт `4182` и постоянный том `/data` с правом записи для UID `1000`. Укажи HTTPS-адрес этого сервера в BotFather. [Документация Docker о томах](https://docs.docker.com/engine/storage/volumes/)

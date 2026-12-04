@@ -15,6 +15,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  server-container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build and verify the server image
+        run: |
+          docker build --tag shelf-smoke .
+          docker volume create shelf-smoke-data
+          start() {
+            docker run --detach --name shelf-smoke \
+              --publish 127.0.0.1:14182:4182 \
+              --mount type=volume,source=shelf-smoke-data,target=/data \
+              --env TELEGRAM_BOT_TOKEN=local-smoke-fixture \
+              shelf-smoke
+            curl --fail --silent --show-error --retry 15 --retry-connrefused \
+              --retry-delay 1 --output /dev/null http://127.0.0.1:14182/
+          }
+          start
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --header 'Content-Type: application/json' --data '{"action":"load","initData":"invalid"}' \
+            http://127.0.0.1:14182/api/action)
+          test "$status" = 401
+          docker exec shelf-smoke sh -c 'test -s /data/shelf.sqlite && touch /data/volume-probe'
+          docker rm --force shelf-smoke
+          start
+          docker exec shelf-smoke sh -c 'test -s /data/shelf.sqlite && test -f /data/volume-probe'
+
   publish:
     runs-on: ubuntu-latest
     environment:
