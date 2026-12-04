@@ -99,25 +99,97 @@ def select_and_save(page, item):
     expect(page.get_by_role('heading', name='Мои наборы')).to_be_visible()
 
 
+def share_link(page):
+    page.get_by_role('button', name='Поделиться', exact=False).click()
+    expect(page.get_by_role('dialog')).to_be_visible()
+    return page.get_by_label('Ссылка на сборку').input_value()
+
+
 def check_demo(browser, site):
     viewer, requests = webview(browser)
     viewer.goto(launch(site, 202))
     expect(viewer.get_by_text('Открытое демо')).to_be_visible()
     viewer.wait_for_function('window.shelfWebViewReady === true')
     select_and_save(viewer, 'stand')
-    viewer.get_by_role('button', name='Поделиться', exact=False).click()
-    expect(viewer.get_by_role('dialog')).to_be_visible()
-    share = viewer.get_by_label('Ссылка на сборку').input_value()
-    parsed = urlsplit(share)
+    link = share_link(viewer)
+    parsed = urlsplit(link)
     assert parse_qs(parsed.query) == {'demo': ['1']}
     assert set(parse_qs(parsed.fragment)) == {'s'}
     recipient, recipient_requests = webview(browser)
-    recipient.goto(launch(share, 303))
+    recipient.goto(launch(link, 303))
     expect(recipient.get_by_text('Открытое демо')).to_be_visible()
     expect(recipient.locator('[data-card]')).to_have_count(1)
     expect(recipient.locator('[data-card=stand]').get_by_role('button', name='Добавлено')).to_be_visible()
     assert not requests and not recipient_requests
     print('Статический WebView: открытое демо и точный набор из ссылки без запросов к API')
+
+
+def check_mobile(browser, site):
+    page = browser.new_page(viewport={'width': 320, 'height': 640}, reduced_motion='reduce')
+    tracks = (('podcast', 'Подкаст на одном столе'), ('phone', 'Съёмка на телефон'))
+    for collection, title in tracks:
+        page.goto(site + '?c=' + collection)
+        expect(page.get_by_role('heading', name=title)).to_be_visible()
+        assert page.evaluate('document.documentElement.scrollWidth') == 320
+        first_action = page.locator('[data-card] [data-status=add]').first.bounding_box()
+        assert first_action and first_action['height'] >= 44
+        assert first_action['y'] + first_action['height'] <= 640, first_action
+        expect(page.get_by_role('button', name='Сохранить набор')).to_be_hidden()
+
+    page.get_by_role('button', name='Мои наборы', exact=True).click()
+    expect(page.get_by_text('Отметь нужные вещи в сборке и сохрани набор.')).to_be_visible()
+    page.get_by_role('button', name='К сборкам').click()
+    page.get_by_role('button', name='Из выпуска 01 Съёмка на телефон').click()
+    lav = page.locator('[data-card=lav] [data-status=add]')
+    stand = page.locator('[data-card=stand] [data-status=own]')
+    lav.click()
+    stand.click()
+    animation = page.locator('.tray-items .arrived')
+    expect(animation).to_have_attribute('src', './assets/stand.webp')
+    assert animation.evaluate('element => getComputedStyle(element).animationName') == 'none'
+    link = share_link(page)
+    assert parse_qs(urlsplit(link).query) == {'demo': ['1']}
+    page.get_by_role('button', name='Закрыть').click()
+    expect(lav).to_have_attribute('aria-pressed', 'true')
+    expect(stand).to_have_attribute('aria-pressed', 'true')
+
+    lav.click()
+    page.get_by_role('button', name='Сохранить набор').click()
+    expect(page.locator('.saved-card li')).to_have_count(1)
+    page.get_by_role('button', name='Сборки', exact=True).click()
+    page.get_by_role('button', name='Из выпуска 01 Съёмка на телефон').click()
+    lav.click()
+    page.get_by_role('button', name='Мои наборы', exact=False).click()
+    page.get_by_role('button', name='Открыть набор').click()
+    expect(page.get_by_text('Твой набор')).to_be_visible()
+    expect(page.locator('[data-card]')).to_have_count(1)
+    page.get_by_role('button', name='Сборки', exact=True).click()
+    page.get_by_role('button', name='Из выпуска 01 Съёмка на телефон').click()
+    expect(lav).to_have_attribute('aria-pressed', 'true')
+    expect(stand).to_have_attribute('aria-pressed', 'true')
+    print(f'{browser.browser_type.name} 320×640: прямые ссылки, первый экран, пустой набор, передача, возврат к выбору и reduced motion')
+
+
+def check_reshares(browser, site):
+    sender, _ = webview(browser)
+    sender.goto(launch(site, 303))
+    sender.locator('[data-card=stand] [data-status=add]').click()
+    select_and_save(sender, 'lav')
+    invite = parse_qs(urlsplit(share_link(sender)).query)['startapp'][0]
+
+    viewer, _ = webview(browser)
+    viewer.goto(launch(site, 404, invite))
+    expect(viewer.locator('[data-card]')).to_have_count(2)
+    viewer.locator('[data-card=stand] [data-status=add]').click()
+    viewer.get_by_role('button', name='Сохранить набор').click()
+    expect(viewer.locator('.saved-card li')).to_have_count(1)
+    forwarded = parse_qs(urlsplit(share_link(viewer)).query)['startapp'][0]
+
+    recipient, _ = webview(browser)
+    recipient.goto(launch(site, 505, forwarded))
+    expect(recipient.locator('[data-card]')).to_have_count(1)
+    expect(recipient.locator('[data-card=lav]')).to_be_visible()
+    print('Пересылка из приватного WebView: открывается сохранённый выбор второго участника')
 
 
 def check_native(browser, database):
@@ -140,12 +212,10 @@ def check_native(browser, database):
         expect(author.get_by_role('button', name='Режим автора')).to_be_visible()
         expect(author.get_by_text('Открытое демо')).to_have_count(0)
         author.get_by_role('button', name='Мои наборы').click()
-        expect(author.get_by_text('Здесь появится набор после первого сохранения.')).to_be_visible()
+        expect(author.get_by_text('Отметь нужные вещи в сборке и сохрани набор.')).to_be_visible()
         author.get_by_role('button', name='Сборки', exact=True).click()
         author.get_by_role('button', name='Из выпуска 02 Подкаст на одном столе').click()
-        author.get_by_role('button', name='Поделиться', exact=False).click()
-        expect(author.get_by_role('dialog')).to_be_visible()
-        link = author.get_by_label('Ссылка на сборку').input_value()
+        link = share_link(author)
         assert link.startswith('https://t.me/CreatorShelfBot/fixture?startapp=')
         invite = parse_qs(urlsplit(link).query)['startapp'][0]
 
@@ -161,6 +231,7 @@ def check_native(browser, database):
         expect(viewer.get_by_role('heading', name='Подкаст на одном столе')).to_be_visible()
         viewer.get_by_role('button', name='Мои наборы', exact=False).click()
         expect(viewer.get_by_text('Динамический USB-микрофон')).to_be_visible()
+        check_reshares(browser, site)
         viewer.get_by_role('button', name='Открыть набор').click()
         with viewer.expect_response(lambda response: response.url.endswith('/api/action')) as saved:
             viewer.get_by_role('button', name='Сохранить набор').click()
@@ -181,10 +252,15 @@ def check_native(browser, database):
 
 def main():
     with tempfile.TemporaryDirectory(prefix='.webview-', dir=ROOT) as folder:
-        with sync_playwright() as playwright, playwright.webkit.launch() as browser:
+        with sync_playwright() as playwright:
             with static_site() as site:
-                check_demo(browser, site)
-            check_native(browser, Path(folder) / 'shelf.sqlite')
+                with playwright.chromium.launch() as chromium:
+                    check_mobile(chromium, site)
+                with playwright.webkit.launch() as webkit:
+                    check_mobile(webkit, site)
+                    check_demo(webkit, site)
+            with playwright.webkit.launch() as webkit:
+                check_native(webkit, Path(folder) / 'shelf.sqlite')
 
 
 if __name__ == '__main__':

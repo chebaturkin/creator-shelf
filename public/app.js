@@ -30,11 +30,11 @@ let saved = stored.saved ?? {};
 let native = null;
 let connection = telegramSession ? 'connecting' : '';
 let view = 'collection';
+let receivedCollection = shared;
 let current = shared ?? collections.find(collection => collection.id === params.get('c')) ?? collections[0];
-let openedShare = Boolean(shared);
 let brokenShare = (hasShare && !shared) || (params.has('c') && !collections.some(collection => collection.id === params.get('c')));
 let editorDraft = null;
-let selections = new Map();
+const selections = new Map();
 let toastTimer;
 let busy = false;
 
@@ -42,15 +42,15 @@ const html = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
 const image = (name, className = '') => '<img class="' + className + '" src="./assets/' + name + '.webp" alt="" width="400" height="400" decoding="async">';
-const chosen = () => selections.get(current.id) ?? {};
+const selectionKey = () => current.kind === 'kit' || current === receivedCollection ? current : current.id;
 const count = n => n + ' ' + (n === 1 ? 'предмет' : n < 5 ? 'предмета' : 'предметов');
 
-function restoreSelection(snapshot) {
-  selections.set(snapshot.id, Object.fromEntries(snapshot.items.map(item => [item.id, item.status]).filter(([, value]) => value)));
+function chosen() {
+  const draft = selections.get(selectionKey());
+  if (draft) return draft;
+  const snapshot = current.kind === 'kit' ? current : saved[current.id];
+  return Object.fromEntries(snapshot?.items.map(item => [item.id, item.status]) ?? []);
 }
-
-if (shared?.kind === 'kit') restoreSelection(shared);
-else if (saved[current.id]) restoreSelection(saved[current.id]);
 
 function persist(nextCollections = collections, nextSaved = saved) {
   localStorage.setItem(storageKey, JSON.stringify({ collections: nextCollections, saved: nextSaved }));
@@ -71,15 +71,13 @@ function setView(nextView, { scroll = true } = {}) {
   if (scroll) window.scrollTo(0, 0);
 }
 
-function openCollection(collection, fromShare = false) {
+function openCollection(collection) {
   current = collection;
   brokenShare = false;
-  openedShare = fromShare;
   setView('collection');
 }
 
-function itemCard(item) {
-  const status = chosen()[item.id];
+function itemCard(item, status) {
   const reference = item.link
     ? '<a class="item-link" href="' + html(item.link) + '" target="_blank" rel="noopener noreferrer">Открыть ссылку <span aria-hidden="true">↗</span></a>'
     : '';
@@ -92,7 +90,7 @@ function itemCard(item) {
 }
 
 function collectionCard(collection) {
-  return '<button class="shelf-tab" data-action="collection" data-id="' + collection.id + '" aria-pressed="' + (!openedShare && current.id === collection.id) + '">' +
+  return '<button class="shelf-tab" data-action="collection" data-id="' + collection.id + '" aria-pressed="' + (current === collection) + '">' +
     '<span class="tab-art ' + collection.theme + '">' + image(collection.hero) + '</span>' +
     '<span><small>' + html(collection.episode || 'Подборка') + '</small><strong>' + html(collection.title) + '</strong></span></button>';
 }
@@ -101,26 +99,31 @@ function collectionView() {
   if (brokenShare) {
     return '<section class="view-head"><h1>Не удалось открыть сборку</h1><p>Проверь ссылку или выбери одну из открытых сборок.</p></section><div class="switcher">' + collections.map(collectionCard).join('') + '</div>';
   }
-  const kitLabel = openedShare && current.kind === 'kit' ? 'Набор по ссылке' : current.episode;
+  const kitLabel = current.kind === 'kit'
+    ? (current === saved[current.id] ? 'Твой набор' : 'Набор по ссылке')
+    : current.episode;
   const countLabel = count(current.items.length);
+  const selection = chosen();
+  const otherCollections = collections.filter(collection => collection.id !== current.id);
   return '<section class="hero ' + current.theme + '"><div class="hero-copy"><span class="eyebrow">' + html(kitLabel || 'Сборка') +
     '</span><h1>' + html(current.title) + '</h1><p>' + html(current.description) + '</p><span class="hero-count">' + countLabel + '</span></div>' +
     '<div class="hero-art">' + image(current.hero) + '</div></section>' +
-    '<section class="inventory" aria-labelledby="inventory-title"><div class="section-head"><div><h2 id="inventory-title">Что в сборке</h2><p>Отметь, что у тебя уже есть и что пригодится.</p></div>' +
+    '<section class="inventory" aria-labelledby="inventory-title"><div class="section-head"><h2 id="inventory-title">Что в сборке</h2>' +
     '<button class="text-button" data-action="share-current">Поделиться <span aria-hidden="true">↗</span></button></div>' +
-    '<div class="items">' + current.items.map(itemCard).join('') + '</div></section>' +
-    '<section class="other"><h2>Сборки из роликов</h2><div class="switcher">' + collections.map(collectionCard).join('') + '</div></section>';
+    '<div class="items">' + current.items.map(item => itemCard(item, selection[item.id])).join('') + '</div></section>' +
+    (otherCollections.length ? '<section class="other"><h2>Другие сборки</h2><div class="switcher">' +
+      otherCollections.map(collectionCard).join('') + '</div></section>' : '');
 }
 
 function savedView() {
   const kits = Object.values(saved).reverse();
-  return '<section class="view-head"><h1>Мои наборы</h1><p>Вещи, которые ты отложил для своих задач.</p></section>' +
+  return '<section class="view-head"><h1>Мои наборы</h1></section>' +
     (kits.length ? '<div class="saved-list">' + kits.map(kit => '<article class="saved-card"><div class="saved-image ' + kit.theme + '">' + image(kit.hero) +
       '</div><div><span class="eyebrow">' + count(kit.items.length) + '</span><h2>' + html(kit.title) + '</h2><ul>' +
       kit.items.map(item => '<li>' + html(item.name) + ' <small>' + (item.status === 'own' ? 'Уже есть' : 'Добавить') + '</small></li>').join('') +
       '</ul><div class="saved-actions"><button class="primary" data-action="open-kit" data-id="' + kit.id +
       '">Открыть набор</button><button class="secondary" data-action="share-kit" data-id="' + kit.id + '">Поделиться ↗</button></div></div></article>').join('') +
-      '</div>' : '<div class="empty"><p>Здесь появится набор после первого сохранения.</p><button class="primary" data-action="home">К сборкам</button></div>');
+      '</div>' : '<div class="empty"><p>Отметь нужные вещи в сборке и сохрани набор.</p><button class="primary" data-action="shelves">К сборкам</button></div>');
 }
 
 function overviewView() {
@@ -167,12 +170,13 @@ function linksView() {
 }
 
 function renderTray() {
-  const picked = current.items.filter(item => chosen()[item.id]);
+  const selection = chosen();
+  const picked = current.items.filter(item => selection[item.id]);
   tray.hidden = view !== 'collection' || !picked.length || brokenShare;
   document.body.classList.toggle('has-tray', !tray.hidden);
   if (tray.hidden) return;
-  const countOwn = picked.filter(item => chosen()[item.id] === 'own').length;
-  tray.innerHTML = '<div class="tray-items" aria-hidden="true">' + picked.map(item => image(item.art)).join('') +
+  const countOwn = picked.filter(item => selection[item.id] === 'own').length;
+  tray.innerHTML = '<div class="tray-items" aria-hidden="true">' + picked.map(item => image(item.art, 'tray-' + item.id)).join('') +
     '</div><div class="tray-label"><strong>' + count(picked.length) + '</strong><small>' + countOwn + ' уже есть</small></div>' +
     '<button class="primary" data-action="save" ' + (busy ? 'disabled' : '') + '>' + (busy ? 'Сохраняем…' : 'Сохранить набор') + '</button>';
 }
@@ -191,7 +195,7 @@ function render() {
   const activeDetails = new Set([...app.querySelectorAll('details[open]')].map(entry => entry.closest('[data-card]')?.dataset.card));
   const views = { collection: collectionView, shelves: overviewView, saved: savedView, editor: editorView };
   const demoNotice = telegramSession ? '' :
-    '<p class="demo-notice"><strong>Открытое демо</strong><span>Наборы и правки хранятся в этом браузере.</span></p>';
+    '<p class="demo-notice"><strong>Открытое демо</strong><span>Наборы и правки остаются в браузере.</span></p>';
   app.innerHTML = demoNotice + views[view]();
   for (const id of activeDetails) app.querySelector('[data-card="' + id + '"] details')?.setAttribute('open', '');
   if (key) app.querySelector('[data-key="' + key + '"]')?.focus({ preventScroll: true });
@@ -242,7 +246,7 @@ async function showShare(snapshot) {
     : 'Ссылка откроет тот же список в открытом демо.';
   let url;
   if (native) {
-    const result = await native.call('invite', { snapshot, openedShare });
+    const result = await native.call('invite', { snapshot, openedShare: snapshot === receivedCollection });
     url = result.url;
     native.links = result.links;
   } else {
@@ -255,13 +259,18 @@ async function showShare(snapshot) {
 
 async function save() {
   if (busy) return;
-  const kit = createSavedKit(current, chosen());
+  const key = selectionKey();
+  const selection = chosen();
+  const kit = createSavedKit(current, selection);
   busy = true;
   renderTray();
   try {
-    const result = native ? (await native.call('save', { collectionId: current.id, collectionKind: current.kind, selection: chosen(), openedShare })).kit : kit;
+    const result = native ? (await native.call('save', {
+      collectionId: current.id, collectionKind: current.kind, selection, openedShare: current === receivedCollection,
+    })).kit : kit;
     if (native) saved = { ...saved, [result.id]: result };
     else persist(collections, { ...saved, [result.id]: result });
+    if (selections.get(key) === selection) selections.delete(key);
     notify('Набор сохранён');
     setView('saved');
   } finally {
@@ -298,13 +307,14 @@ async function click(event) {
         break;
       case 'choose': {
         const next = { ...chosen() };
+        const alreadyPicked = Boolean(next[item]);
         if (next[item] === status) delete next[item];
         else next[item] = status;
-        selections.set(current.id, next);
+        selections.set(selectionKey(), next);
         native?.selectionFeedback();
         render();
-        if (next[item]) {
-          tray.querySelector('.tray-items img:last-child')?.classList.add('arrived');
+        if (next[item] && !alreadyPicked) {
+          tray.querySelector('.tray-' + item)?.classList.add('arrived');
           app.querySelector('[data-card="' + item + '"]')?.classList.add('just-selected');
         }
         break;
@@ -313,8 +323,7 @@ async function click(event) {
         await save();
         break;
       case 'open-kit':
-        restoreSelection(saved[id]);
-        openCollection(saved[id], true);
+        openCollection(saved[id]);
         break;
       case 'share-current':
         await showShare(current);
@@ -392,7 +401,7 @@ document.addEventListener('submit', async event => {
       persist(next);
     }
     notify('Сборка обновлена');
-    openCollection(collection);
+    openCollection(collections.find(entry => entry.id === collection.id));
   } catch (error) {
     notify(error.message);
   }
@@ -406,11 +415,9 @@ async function openTelegram() {
     if (!native) throw new Error('Вход недоступен');
     collections = native.collections;
     saved = native.saved;
-    current = native.current ?? collections[0];
-    openedShare = Boolean(native.current);
+    receivedCollection = native.current;
+    current = receivedCollection ?? collections[0];
     brokenShare = native.brokenShare;
-    if (current.kind === 'kit') restoreSelection(current);
-    else if (saved[current.id]) restoreSelection(saved[current.id]);
     connection = '';
   } catch {
     connection = 'offline';

@@ -81,8 +81,9 @@ export function createShelfServer({ token, authorIds = [], botName, miniApp, dat
           throw refuse(400, 'Выбери предметы в сборке');
         }
         const isOpenedSnapshot = opened?.id === id && (!data.collectionKind || opened.kind === data.collectionKind);
-        const collection = data.openedShare
-          ? (isOpenedSnapshot ? opened : store.kit(actor.id, id)) : store.collection(id);
+        const usesSavedKit = data.openedShare || data.collectionKind === 'kit';
+        const collection = data.openedShare && isOpenedSnapshot
+          ? opened : usesSavedKit ? store.kit(actor.id, id) : store.collection(id);
         if (!collection) throw refuse(404, 'Не найдена сборка');
         return store.save(actor, collection, selection);
       }

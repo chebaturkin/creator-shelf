@@ -71,7 +71,7 @@ h1 { font-size: clamp(38px, 5.85vw, 81px); line-height: .96; font-weight: 800; }
 .inventory { margin-top: 36px; }
 .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 17px; }
 h2 { font-size: clamp(22px, 3.4vw, 33px); line-height: 1.1; }
-.section-head p, .view-head p { color: var(--muted); font-size: 13px; margin-top: 5px; }
+.view-head p { color: var(--muted); font-size: 13px; margin-top: 5px; }
 .text-button {
   border: 0; background: transparent; color: var(--accent); font-size: 13px; font-weight: 700; padding: 8px 0;
 }
@@ -193,7 +193,6 @@ dialog::backdrop { background: #2e213b75; }
   .hero-count { display: none; }
   .inventory { margin-top: 21px; }
   .section-head { margin-bottom: 10px; align-items: flex-start; }
-  .section-head p { font-size: 11px; line-height: 1.33; }
   .text-button { font-size: 11px; white-space: nowrap; padding: 4px 0; }
   .items, .switcher { grid-template-columns: 1fr; }
   .item-card { grid-template-columns: minmax(76px,.52fr) minmax(0,1.48fr); gap: 8px; padding: 7px; border-radius: 15px; }
@@ -201,7 +200,7 @@ dialog::backdrop { background: #2e213b75; }
   .item-copy { padding: 3px 0; }
   .item-copy > p { font-size: 11px; margin: 4px 0; }
   details { margin-bottom: 5px; }
-  .status-button { min-height: 34px; padding: 6px 7px; font-size: 11px; }
+  .status-button { min-height: 44px; padding: 6px 7px; font-size: 11px; }
   .tray { gap: 8px; }
   .tray-items { max-width: 67px; }
   .tray-items img { width: 31px; height: 31px; }
@@ -212,5 +211,6 @@ dialog::backdrop { background: #2e213b75; }
   .editor-controls { align-items: flex-end; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .tray-items img.arrived, .item-card.just-selected { animation: none; }
+  .toast { transition: none; }
 }
