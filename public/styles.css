@@ -53,6 +53,8 @@ nav button { font-size: 13px; padding: 10px 12px; border-radius: 99px; color: va
 nav button[aria-current] { color: var(--ink); background: #eae0df; font-weight: 700; }
 #saved-count { display: inline-block; font-weight: 750; margin-left: 2px; color: var(--accent); }
 main { width: min(1120px, calc(100% - 64px)); margin: 36px auto 55px; }
+.demo-notice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 9px; margin-bottom: 12px; color: var(--muted); font-size: 11px; }
+.demo-notice strong { color: var(--accent); }
 .hero { border-radius: var(--radius); display: grid; grid-template-columns: 44% 56%; overflow: hidden; min-height: 365px; isolation: isolate; }
 .peach { background: var(--peach); }
 .blue { background: var(--blue); }

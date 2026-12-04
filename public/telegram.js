@@ -2,24 +2,37 @@ function telegram() {
   return window.Telegram?.WebApp;
 }
 
-export async function connectTelegram() {
-  let webApp = telegram();
-  if (!webApp?.initData && /tgWebAppData/.test(location.hash)) {
+async function waitForWebApp() {
+  const webApp = telegram();
+  if (!webApp) {
     const sdk = document.querySelector('script[src*="telegram-web-app"]');
     await new Promise(resolve => {
       sdk?.addEventListener('load', resolve, { once: true });
       sdk?.addEventListener('error', resolve, { once: true });
       setTimeout(resolve, 1200);
     });
-    webApp = telegram();
   }
-  if (!webApp?.initData) return null;
+  return telegram();
+}
+
+function showWebApp(webApp) {
   webApp.ready();
   webApp.expand();
   if (webApp.isVersionAtLeast?.('6.1')) {
     webApp.setHeaderColor('#f5f0e9');
     webApp.setBackgroundColor('#f5f0e9');
   }
+}
+
+export async function openTelegramDemo() {
+  const webApp = await waitForWebApp();
+  if (webApp) showWebApp(webApp);
+}
+
+export async function connectTelegram() {
+  const webApp = await waitForWebApp();
+  if (!webApp?.initData) return null;
+  showWebApp(webApp);
 
   async function call(action, data = {}) {
     const response = await fetch(new URL('./api/action', document.baseURI), {

@@ -17,7 +17,7 @@
   <header class="top">
     <div class="top-inner">
       <button class="brand" data-action="home" aria-label="Полка, главная"><i aria-hidden="true"></i>Полка</button>
-      <nav aria-label="Навигация">
+      <nav aria-label="Навигация" hidden>
         <button data-action="shelves" data-nav="collection">Сборки</button>
         <button data-action="saved" data-nav="saved">Мои наборы <span id="saved-count" hidden></span></button>
         <button data-action="editor" data-nav="editor">Режим автора</button>
@@ -30,7 +30,7 @@
   <dialog id="share-dialog" aria-labelledby="share-title">
     <div class="dialog-frame">
       <div class="dialog-head"><h2 id="share-title">Поделиться</h2><button class="icon-button" data-action="close-share" aria-label="Закрыть">×</button></div>
-      <p>Друг откроет тот же список и сможет собрать свой.</p>
+      <p id="share-description"></p>
       <label class="sr-only" for="share-url">Ссылка на сборку</label>
       <input id="share-url" readonly>
       <div class="dialog-actions">

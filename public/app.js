@@ -1,6 +1,7 @@
 import { catalog, artNames } from './catalog.js';
 import { createSavedKit, encodeShare, decodeShare, moveItem, normalizeCollection } from './domain.js';
-import { connectTelegram } from './telegram.js';
+import { hasTelegramBackend } from './runtime.js';
+import { connectTelegram, openTelegramDemo } from './telegram.js';
 
 const storageKey = 'creator-shelf-v1';
 const app = document.querySelector('#app');
@@ -9,9 +10,11 @@ const dialog = document.querySelector('#share-dialog');
 const shareUrl = document.querySelector('#share-url');
 const toast = document.querySelector('#toast');
 const params = new URLSearchParams(location.search);
-const shared = decodeShare(new URLSearchParams(location.hash.slice(1)).get('s'));
-const hasShare = new URLSearchParams(location.hash.slice(1)).has('s');
-const telegramLaunch = /tgWebApp(?:Data|Platform)=/.test(location.hash) || Boolean(window.Telegram?.WebApp?.initData);
+const fragment = new URLSearchParams(location.hash.slice(1));
+const telegramLaunch = fragment.has('tgWebAppData') || fragment.has('tgWebAppPlatform') || Boolean(window.Telegram?.WebApp?.initData);
+const telegramSession = hasTelegramBackend && telegramLaunch && params.get('demo') !== '1';
+const shared = telegramSession ? null : decodeShare(fragment.get('s'));
+const hasShare = !telegramSession && fragment.has('s');
 
 function readStorage() {
   try {
@@ -21,11 +24,11 @@ function readStorage() {
   }
 }
 
-const stored = readStorage();
+const stored = telegramSession ? {} : readStorage();
 let collections = stored.collections ?? catalog;
 let saved = stored.saved ?? {};
 let native = null;
-let connection = telegramLaunch ? 'connecting' : '';
+let connection = telegramSession ? 'connecting' : '';
 let view = 'collection';
 let current = shared ?? collections.find(collection => collection.id === params.get('c')) ?? collections[0];
 let openedShare = Boolean(shared);
@@ -187,14 +190,16 @@ function render() {
   const key = document.activeElement?.dataset?.key;
   const activeDetails = new Set([...app.querySelectorAll('details[open]')].map(entry => entry.closest('[data-card]')?.dataset.card));
   const views = { collection: collectionView, shelves: overviewView, saved: savedView, editor: editorView };
-  app.innerHTML = views[view]();
+  const demoNotice = telegramSession ? '' :
+    '<p class="demo-notice"><strong>Открытое демо</strong><span>Наборы и правки хранятся в этом браузере.</span></p>';
+  app.innerHTML = demoNotice + views[view]();
   for (const id of activeDetails) app.querySelector('[data-card="' + id + '"] details')?.setAttribute('open', '');
   if (key) app.querySelector('[data-key="' + key + '"]')?.focus({ preventScroll: true });
   const badge = document.querySelector('#saved-count');
   const total = Object.keys(saved).length;
   badge.hidden = total === 0;
   badge.textContent = total;
-  document.querySelector('[data-nav="editor"]').hidden = telegramLaunch ? !native?.isAuthor : Boolean(native && !native.isAuthor);
+  document.querySelector('[data-nav="editor"]').hidden = telegramSession && !native?.isAuthor;
   for (const button of document.querySelectorAll('[data-nav]')) {
     if (button.dataset.nav === view || (view === 'shelves' && button.dataset.nav === 'collection')) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
@@ -223,7 +228,7 @@ function newItem() {
 
 function browserShare(snapshot) {
   const url = new URL(location.href);
-  url.search = '';
+  url.search = '?demo=1';
   url.hash = 's=' + encodeShare(snapshot);
   return url.href;
 }
@@ -232,6 +237,9 @@ async function showShare(snapshot) {
   if (!snapshot) return;
   const title = document.querySelector('#share-title');
   title.textContent = snapshot.kind === 'kit' ? 'Поделиться набором' : 'Поделиться сборкой';
+  document.querySelector('#share-description').textContent = native
+    ? 'Друг откроет тот же список и сможет собрать свой.'
+    : 'Ссылка откроет тот же список в открытом демо.';
   let url;
   if (native) {
     const result = await native.call('invite', { snapshot, openedShare });
@@ -410,5 +418,9 @@ async function openTelegram() {
   render();
 }
 
-if (telegramLaunch) openTelegram();
-else render();
+if (telegramSession) {
+  openTelegram();
+} else {
+  render();
+  if (telegramLaunch) openTelegramDemo();
+}

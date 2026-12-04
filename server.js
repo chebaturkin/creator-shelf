@@ -108,6 +108,11 @@ export function createShelfServer({ token, authorIds = [], botName, miniApp, dat
       const path = resolve(publicRoot, '.' + pathname);
       const type = contentTypes[extname(path)];
       if (!path.startsWith(publicRoot + sep) || !type) throw refuse(404, 'Страница не найдена');
+      if (path === resolve(publicRoot, 'runtime.js')) {
+        response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'export const hasTelegramBackend = true;\n');
+        return;
+      }
       const bytes = await readFile(path).catch(() => { throw refuse(404, 'Страница не найдена'); });
       response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
       response.end(request.method === 'HEAD' ? undefined : bytes);
