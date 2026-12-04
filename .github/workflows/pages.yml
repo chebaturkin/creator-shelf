@@ -29,8 +29,8 @@ jobs:
               --mount type=volume,source=shelf-smoke-data,target=/data \
               --env TELEGRAM_BOT_TOKEN=local-smoke-fixture \
               shelf-smoke
-            curl --fail --silent --show-error --retry 15 --retry-connrefused \
-              --retry-delay 1 --output /dev/null http://127.0.0.1:14182/
+            curl --fail --silent --show-error --retry 15 --retry-all-errors \
+              --retry-delay 1 --max-time 2 --output /dev/null http://127.0.0.1:14182/
           }
           start
           status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
@@ -41,6 +41,9 @@ jobs:
           docker rm --force shelf-smoke
           start
           docker exec shelf-smoke sh -c 'test -s /data/shelf.sqlite && test -f /data/volume-probe'
+      - name: Show server logs on failure
+        if: failure()
+        run: docker logs shelf-smoke
 
   publish:
     runs-on: ubuntu-latest
