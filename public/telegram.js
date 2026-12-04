@@ -19,8 +19,8 @@ function showWebApp(webApp) {
   webApp.ready();
   webApp.expand();
   if (webApp.isVersionAtLeast?.('6.1')) {
-    webApp.setHeaderColor('#f5f0e9');
-    webApp.setBackgroundColor('#f5f0e9');
+    webApp.setHeaderColor('#f7f5f0');
+    webApp.setBackgroundColor('#f7f5f0');
   }
 }
 

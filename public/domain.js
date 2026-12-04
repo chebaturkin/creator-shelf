@@ -1,9 +1,16 @@
 export const artwork = ['stand', 'lav', 'light', 'earbuds', 'mic', 'headphones', 'cloth'];
+export const stages = ['frame', 'sound', 'light'];
 const identifier = /^[a-z0-9][a-z0-9-]{0,47}$/;
-const statuses = new Set(['own', 'add']);
+const statuses = new Set(['own', 'add', 'alternative', 'custom']);
 const themes = new Set(['peach', 'blue']);
 const heroes = new Set(['phone-shelf', 'podcast-shelf']);
 const sizeLimit = 15000;
+
+export function stageFor(item) {
+  if (stages.includes(item.stage)) return item.stage;
+  if (item.art === 'light') return 'light';
+  return item.art === 'stand' && item.id !== 'desk-stand' ? 'frame' : 'sound';
+}
 
 function text(value, limit, required = true) {
   if (typeof value !== 'string' || value.length > limit || (required && !value.trim())) {
@@ -44,11 +51,14 @@ export function normalizeCollection(input, kind = 'collection') {
       role: text(item.role, 180),
       alternative: text(item.alternative ?? '', 140, false),
       art: artwork.includes(item.art) ? item.art : 'stand',
+      stage: stageFor(item),
       link: validateLink(item.link),
     };
     if (kind === 'kit') {
       if (!statuses.has(item.status)) throw new Error('Проверь статусы предметов');
+      if (item.status === 'alternative' && !result.alternative) throw new Error('Для этого шага нет готовой замены');
       result.status = item.status;
+      if (item.status === 'custom') result.solution = text(item.solution, 120);
     }
     return result;
   });
@@ -56,19 +66,24 @@ export function normalizeCollection(input, kind = 'collection') {
     kind,
     id: input.id,
     title: text(input.title, 90),
+    task: text(input.task ?? '', 90, false),
     description: text(input.description ?? '', 350, false),
     episode: text(input.episode ?? '', 36, false),
     theme: themes.has(input.theme) ? input.theme : 'peach',
     hero: heroes.has(input.hero) ? input.hero : 'phone-shelf',
+    video: validateLink(input.video),
     items,
   };
 }
 
 export function createSavedKit(collection, selection) {
-  const items = collection.items
-    .filter(item => statuses.has(selection[item.id]))
-    .map(item => ({ ...item, status: selection[item.id] }));
-  if (!items.length) throw new Error('Выбери хотя бы один предмет');
+  const items = [];
+  for (const item of collection.items) {
+    const decision = selection[item.id];
+    const status = typeof decision === 'string' ? decision : decision?.status;
+    if (statuses.has(status)) items.push({ ...item, status, solution: decision?.solution });
+  }
+  if (!items.length) throw new Error('Выбери хотя бы одно решение');
   return normalizeCollection({ ...collection, items }, 'kit');
 }
 

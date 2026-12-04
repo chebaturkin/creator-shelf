@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f0e9">
-  <meta name="description" content="Сборки из роликов. Отметь, что уже есть и что пригодится, и сохрани свой набор.">
-  <meta property="og:title" content="Полка — сборки из роликов">
-  <meta property="og:description" content="Отметь нужные вещи и собери свой набор.">
+  <meta name="theme-color" content="#f7f5f0">
+  <meta name="description" content="Подготовь кадр, звук и свет из того, что уже есть. Сохрани короткий план съёмки.">
+  <meta property="og:title" content="Полка — план съёмки">
+  <meta property="og:description" content="Подготовь кадр, звук и свет из того, что уже есть.">
   <link rel="icon" href="./assets/light.webp" type="image/webp">
   <link rel="stylesheet" href="./styles.css">
-  <title>Полка · сборки из роликов</title>
+  <title>Полка · план съёмки</title>
   <script src="https://telegram.org/js/telegram-web-app.js" async></script>
   <script type="module" src="./app.js"></script>
 </head>
@@ -18,20 +18,18 @@
     <div class="top-inner">
       <button class="brand" data-action="home" aria-label="Полка, главная"><i aria-hidden="true"></i>Полка</button>
       <nav aria-label="Навигация" hidden>
-        <button data-action="shelves" data-nav="collection">Сборки</button>
-        <button data-action="saved" data-nav="saved">Мои наборы <span id="saved-count" hidden></span></button>
-        <button data-action="editor" data-nav="editor">Режим автора</button>
+        <button data-action="saved" data-nav="saved">Мои планы</button>
+        <button data-action="editor" data-nav="editor" aria-label="Режим автора">Автор</button>
       </nav>
     </div>
   </header>
   <main id="app"></main>
-  <aside id="tray" class="tray" aria-label="Текущий набор" hidden></aside>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="share-dialog" aria-labelledby="share-title">
     <div class="dialog-frame">
       <div class="dialog-head"><h2 id="share-title">Поделиться</h2><button class="icon-button" data-action="close-share" aria-label="Закрыть">×</button></div>
       <p id="share-description"></p>
-      <label class="sr-only" for="share-url">Ссылка на сборку</label>
+      <label class="sr-only" for="share-url">Ссылка</label>
       <input id="share-url" readonly>
       <div class="dialog-actions">
         <button class="primary" data-action="copy">Копировать ссылку</button>
